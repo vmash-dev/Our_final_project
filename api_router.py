@@ -1,5 +1,5 @@
 from fastapi import APIRouter, status, Query
-from schemas import TourCreateSchema, TourSavedSchema, TourPriceImageSchema
+from schems import TourCreateSchema, TourSavedSchema, TourPriceImageSchema
 
 from storage import storage
 
