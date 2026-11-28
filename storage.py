@@ -6,7 +6,7 @@ from bson.errors import InvalidId
 from fastapi import HTTPException, status
 from abc import ABC, abstractmethod
 
-from schemas import TourCreateSchema, TourSavedSchema, TourPriceImageSchema
+from schems import TourCreateSchema, TourSavedSchema, TourPriceImageSchema
 from settings import settings
 
 class BaseStorage(ABC):
