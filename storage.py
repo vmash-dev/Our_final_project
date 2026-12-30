@@ -1,65 +1,18 @@
 from abc import ABC, abstractmethod
-from contextlib import contextmanager
-from datetime import datetime
-from pymongo import MongoClient
-from pymongo.server_api import ServerApi
 from datetime import datetime
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import HTTPException, status
-from abc import ABC, abstractmethod
+from pymongo import MongoClient
+from pymongo.server_api import ServerApi
 
-from fastapi import HTTPException, status
-#from sqlalchemy import Column, DateTime, Float, Integer, String, Text, and_, create_engine, or_
-#from sqlalchemy.orm import declarative_base, sessionmaker
-
-from schems import TourCreateSchema, TourPriceImageSchema, TourSavedSchema
+from schems import (
+    MapMarkerSchema,
+    TourCreateSchema,
+    TourPriceImageSchema,
+    TourSavedSchema,
+)
 from settings import settings
-
-#Base = declarative_base()
-
-
-# class TourModel(Base):
-#     __tablename__ = "tours"
-#
-#     id = Column(Integer, primary_key=True, index=True)
-#     price = Column(Float, nullable=False)
-#     hotel_view = Column(String, nullable=False)
-#     tour_name = Column(String, nullable=False, index=True)
-#     tour_description = Column(Text, nullable=False)
-#     created_at = Column(DateTime, default=datetime.now, nullable=False)
-
-
-# --- Подключение к Neon (PostgreSQL) ---
-# db_url = settings.DATABASE_URL
-# if db_url.startswith("postgres://"):
-#     db_url = db_url.replace("postgres://", "postgresql+psycopg://", 1)
-# elif db_url.startswith("postgresql://"):
-#     db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
-#
-# engine = create_engine(
-#     db_url,
-#     pool_pre_ping=True,   # проверяет соединение перед использованием (Neon усыпляет базу)
-#     pool_recycle=300,     # пересоздаёт соединения каждые 5 минут
-# )
-# SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-#
-# # Создаёт таблицу tours, если её ещё нет
-# Base.metadata.create_all(bind=engine)
-
-
-# @contextmanager
-# def get_session():
-#     """Отдельная сессия на каждую операцию: коммит при успехе, откат при ошибке."""
-#     session = SessionLocal()
-#     try:
-#         yield session
-#         session.commit()
-#     except Exception:
-#         session.rollback()
-#         raise
-#     finally:
-#         session.close()
 
 
 class BaseStorage(ABC):
@@ -69,162 +22,195 @@ class BaseStorage(ABC):
 
     @abstractmethod
     def update_tour(
-        self, tour_id: str, new_tour_data: TourPriceImageSchema | TourCreateSchema
+            self, tour_id: str, new_tour_data: TourPriceImageSchema | TourCreateSchema
     ) -> TourSavedSchema:
         pass
 
-    #@abstractmethod
+    @abstractmethod
     def get_tour(self, tour_id: str) -> TourSavedSchema:
         pass
 
-    #@abstractmethod
+    @abstractmethod
     def delete_tour(self, tour_id: str) -> None:
         pass
 
-    #@abstractmethod
+    @abstractmethod
+    def count_tours(
+            self,
+            q: str = "",
+            recommended_only: bool = False,
+    ) -> int:
+        pass
+
+    @abstractmethod
     def get_tours(
-        self, q: str = "", page: int = 1, per_page: int = 10
+            self,
+            q: str = "",
+            page: int = 1,
+            recommended_only: bool = False,
+            page_size: int | None = None,
     ) -> list[TourSavedSchema]:
         pass
 
+    @abstractmethod
+    def add_marker(self, tour_id: str, marker: MapMarkerSchema) -> TourSavedSchema:
+        pass
 
-# class PostgresStorage(BaseStorage):
-#     def _parse_id(self, tour_id: str) -> int:
-#         try:
-#             return int(tour_id)
-#         except ValueError:
-#             raise HTTPException(
-#                 detail=f"Invalid tour id {tour_id}",
-#                 status_code=status.HTTP_400_BAD_REQUEST,
-#             )
-#
-#     def _get_tour_model(self, db, tour_id: str) -> TourModel:
-#         parsed_id = self._parse_id(tour_id)
-#         tour = db.query(TourModel).filter(TourModel.id == parsed_id).first()
-#         if not tour:
-#             raise HTTPException(
-#                 detail=f"Tour with id={tour_id} not found",
-#                 status_code=status.HTTP_404_NOT_FOUND,
-#             )
-#         return tour
-#
-#     def transform_tour(self, tour: TourModel) -> TourSavedSchema:
-#         return TourSavedSchema(
-#             id=str(tour.id),
-#             price=tour.price,
-#             hotel_view=tour.hotel_view,
-#             tour_name=tour.tour_name,
-#             tour_description=tour.tour_description,
-#             created_at=tour.created_at,
-#         )
-#
-#     def create_tour(self, tour: TourCreateSchema) -> TourSavedSchema:
-#         with get_session() as db:
-#             db_tour = TourModel(**tour.model_dump(), created_at=datetime.now())
-#             db.add(db_tour)
-#             db.flush()
-#             db.refresh(db_tour)
-#             return self.transform_tour(db_tour)
-#
-#     def update_tour(
-#         self, tour_id: str, new_tour_data: TourPriceImageSchema | TourCreateSchema
-#     ) -> TourSavedSchema:
-#         with get_session() as db:
-#             db_tour = self._get_tour_model(db, tour_id)
-#             update_data = new_tour_data.m
-#
-# storage = PostgresStorage()
+    @abstractmethod
+    def delete_marker(self, tour_id: str, marker_index: int) -> TourSavedSchema:
+        pass
+
+
 class MongoDBStorage(BaseStorage):
     def __init__(self):
-        client = MongoClient(settings.MONGO_URI, server_api=ServerApi('1'))
+        client = MongoClient(settings.MONGO_URI, server_api=ServerApi("1"))
         db = client[settings.MONGO_DB]
         self.collection = db[settings.MONGO_COLLECTION]
 
-    def create_tour(self, tour: TourCreateSchema) -> TourSavedSchema:
-        tour_dict = tour.model_dump()
-        tour_dict['created_at'] = datetime.now()
-        saved_tour_in_db = self.collection.insert_one(tour_dict)
-
-        saved_tour = self.get_tour(saved_tour_in_db.inserted_id)
-
-        return saved_tour
-
-    def update_tour(self, tour_id: str, new_tour_data: TourPriceImageSchema | TourCreateSchema) -> TourSavedSchema:
-        payload = {'$set': new_tour_data.model_dump()}
-        result = self.collection.update_one(self._get_object_id_query(tour_id), payload)
-        if not result.raw_result['n']:
-            raise HTTPException(
-                detail=f'Tour with id={tour_id} not found',
-                status_code=status.HTTP_404_NOT_FOUND
-            )
-
-        saved_tour = self.get_tour(tour_id)
-        return saved_tour
-
     def _get_object_id_query(self, tour_id: str) -> dict[str, ObjectId]:
         try:
-            query = {"_id": ObjectId(tour_id)}
-            return query
+            return {"_id": ObjectId(tour_id)}
         except InvalidId:
             raise HTTPException(
                 detail=f"Invalid tour id {tour_id}",
-                status_code=status.HTTP_400_BAD_REQUEST
+                status_code=status.HTTP_400_BAD_REQUEST,
             )
+
+    def _build_query(
+            self,
+            q: str = "",
+            recommended_only: bool = False,
+    ) -> dict:
+        filters: list[dict] = []
+
+        if recommended_only:
+            filters.append({"is_recommended": True})
+
+        if q:
+            words = [w.lower() for w in q.split() if len(w) > 1]
+            for word in words:
+                filters.append({
+                    "$or": [
+                        {"tour_name": {"$regex": word, "$options": "i"}},
+                        {"tour_description": {"$regex": word, "$options": "i"}},
+                    ]
+                })
+
+        return {"$and": filters} if filters else {}
+
+    def transform_tour(self, tour: dict) -> TourSavedSchema:
+        raw_markers = tour.get("map_markers") or []
+        markers = [MapMarkerSchema(**m) for m in raw_markers]
+
+        return TourSavedSchema(
+            id=str(tour["_id"]),
+            tour_name=tour["tour_name"],
+            hotel_view=tour["hotel_view"],
+            price=tour["price"],
+            tour_description=tour["tour_description"],
+            is_recommended=bool(tour.get("is_recommended", False)),
+            map_markers=markers,
+            created_at=tour.get("created_at", datetime.now()),
+        )
+
+    def create_tour(self, tour: TourCreateSchema) -> TourSavedSchema:
+        tour_dict = tour.model_dump()
+        tour_dict["created_at"] = datetime.now()
+        inserted = self.collection.insert_one(tour_dict)
+        return self.get_tour(str(inserted.inserted_id))
+
+    def update_tour(
+            self, tour_id: str, new_tour_data: TourPriceImageSchema | TourCreateSchema
+    ) -> TourSavedSchema:
+        data = new_tour_data.model_dump(exclude_unset=True)
+        if not data:
+            return self.get_tour(tour_id)
+
+        result = self.collection.update_one(
+            self._get_object_id_query(tour_id),
+            {"$set": data},
+        )
+        if result.matched_count == 0:
+            raise HTTPException(
+                detail=f"Tour with id={tour_id} not found",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        return self.get_tour(tour_id)
+
+    def add_marker(self, tour_id: str, marker: MapMarkerSchema) -> TourSavedSchema:
+        result = self.collection.update_one(
+            self._get_object_id_query(tour_id),
+            {"$push": {"map_markers": marker.model_dump()}},
+        )
+        if result.matched_count == 0:
+            raise HTTPException(
+                detail=f"Tour with id={tour_id} not found",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        return self.get_tour(tour_id)
+
+    def delete_marker(self, tour_id: str, marker_index: int) -> TourSavedSchema:
+        query = self._get_object_id_query(tour_id)
+        tour = self.collection.find_one(query)
+        if not tour:
+            raise HTTPException(
+                detail=f"Tour with id={tour_id} not found",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        markers = tour.get("map_markers") or []
+        if marker_index < 0 or marker_index >= len(markers):
+            raise HTTPException(
+                detail=f"Marker with index={marker_index} not found",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        unset_key = f"map_markers.{marker_index}"
+        self.collection.update_one(query, {"$unset": {unset_key: 1}})
+        self.collection.update_one(query, {"$pull": {"map_markers": None}})
+        return self.get_tour(tour_id)
 
     def get_tour(self, tour_id: str) -> TourSavedSchema:
         tour = self.collection.find_one(self._get_object_id_query(tour_id))
-
         if not tour:
             raise HTTPException(
-                detail=f'Tour with id={tour_id} not found',
-                status_code=status.HTTP_404_NOT_FOUND
+                detail=f"Tour with id={tour_id} not found",
+                status_code=status.HTTP_404_NOT_FOUND,
             )
-
-        tour = self.transform_tour(tour)
-
-        return tour
+        return self.transform_tour(tour)
 
     def delete_tour(self, tour_id: str) -> None:
-        self.get_tour(tour_id)
-        self.collection.delete_one(self._get_object_id_query(tour_id))
+        result = self.collection.delete_one(self._get_object_id_query(tour_id))
+        if result.deleted_count == 0:
+            raise HTTPException(
+                detail=f"Tour with id={tour_id} not found",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
 
-    def transform_tour(self, tour: dict) -> TourSavedSchema:
-        tour = TourSavedSchema(
-            tour_name=tour['tour_name'],
-            hotel_view=tour['hotel_view'],
-            price=tour['price'],
-            tour_description=tour['tour_description'],
-            id=str(tour['_id']),
-            created_at=tour['created_at'],
-        )
-        return tour
+    def count_tours(
+            self,
+            q: str = "",
+            recommended_only: bool = False,
+    ) -> int:
+        query = self._build_query(q=q, recommended_only=recommended_only)
+        return self.collection.count_documents(query)
 
+    def get_tours(
+            self,
+            q: str = "",
+            page: int = 1,
+            recommended_only: bool = False,
+            page_size: int | None = None,
+    ) -> list[TourSavedSchema]:
+        query = self._build_query(q=q, recommended_only=recommended_only)
+        cursor = self.collection.find(query).sort("_id", -1)
 
-    def get_tours(self, q: str = "", page: int = 1)-> list[TourSavedSchema]:
-        query = {}
-        if q:
-            query_words = q.split()
-            print(query_words)
+        if page_size is not None:
+            safe_page = max(1, page)
+            skip = (safe_page - 1) * page_size
+            cursor = cursor.skip(skip).limit(page_size)
 
-            # target_list = []
-            # for word in query_words:
-            #     if len(word) > 1:
-            #         target_list.append(word.lower())
-            query_words = [word.lower() for word in query_words if len(word) > 1]
-
-            if query_words:
-                query_words_dicts = [{'title': {"$regex": word, "$options": 'i'}} for word in query_words]
-                query = {
-                    "$and": query_words_dicts
-                }
-        skip = (page - 1) *  settings.PAGE_SIZE
-        tours = self.collection.find(query).limit(settings.PAGE_SIZE).skip(skip)
-        saved_tours = []
-        for tour in tours:
-            saved_tours.append(self.transform_tour(tour))
-
-        return saved_tours
-
+        return [self.transform_tour(doc) for doc in cursor]
 
 
 storage: BaseStorage = MongoDBStorage()

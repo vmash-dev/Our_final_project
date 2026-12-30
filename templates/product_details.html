@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4">
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <img src="{{ tour.hotel_view }}"
+                 onerror="this.onerror=null;this.src='https://placehold.co/600x400?text=No+Photo';"
+                 class="img-fluid rounded w-100"
+                 style="max-height: 400px; object-fit: cover;"
+                 alt="{{ tour.tour_name }}">
+        </div>
+
+        <div class="col-lg-6">
+            {% if tour.is_recommended %}
+            <span class="badge bg-primary mb-2">Рекомендованный тур</span>
+            {% endif %}
+            <h1 class="h3 mb-2">{{ tour.tour_name }}</h1>
+            <p class="text-muted">ID: {{ tour.id }}</p>
+            <h2 class="text-success fw-bold mb-3">{{ tour.price }} ₴</h2>
+            <p>{{ tour.tour_description }}</p>
+
+            <div class="d-flex gap-2 mt-3">
+                <a href="/" class="btn btn-outline-secondary">На главную</a>
+                <form method="post"
+                      action="/tours/{{ tour.id }}/delete"
+                      onsubmit="return confirm('Удалить этот тур?');">
+                    <button type="submit" class="btn btn-outline-danger">Удалить тур</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Редактирование тура -->
+    <div class="card p-3 mt-4">
+        <h2 class="h5 mb-3">Редактировать тур</h2>
+        <form method="post" action="/tours/{{ tour.id }}/edit" class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Название тура</label>
+                <input type="text" name="tour_name" value="{{ tour.tour_name }}" class="form-control" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Цена (₴)</label>
+                <input type="number" step="0.01" min="1" name="price" value="{{ tour.price }}" class="form-control"
+                       required>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           name="is_recommended"
+                           value="true"
+                           id="editRecCheck"
+                           {% if tour.is_recommended %}checked{% endif %}>
+                    <label class="form-check-label" for="editRecCheck">Рекомендованный</label>
+                </div>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Ссылка на фото (hotel_view)</label>
+                <input type="url" name="hotel_view" value="{{ tour.hotel_view }}" class="form-control" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Описание</label>
+                <textarea name="tour_description" rows="3" class="form-control"
+                          required>{{ tour.tour_description }}</textarea>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-warning">Сохранить изменения</button>
+            </div>
+        </form>
+    </div>
+
+    <hr class="my-4">
+
+    <!-- Карта и метки Google Maps -->
+    <section class="row g-4">
+        {% if tour.map_markers %}
+        {% set first_marker = tour.map_markers[0] %}
+        <div class="col-lg-7">
+            <h2 class="h4 mb-3">Карта локаций тура</h2>
+
+            <div class="ratio ratio-4x3 border rounded overflow-hidden">
+                <iframe
+                        id="gmapFrame"
+                        src="https://maps.google.com/maps?q={{ first_marker.lat }},{{ first_marker.lng }}&z=15&output=embed"
+                        style="border:0;"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen>
+                </iframe>
+            </div>
+
+            <div class="mt-2 d-flex justify-content-between align-items-center gap-2">
+                <small id="activeMarkerLabel" class="text-muted">
+                    {{ first_marker.title }} — {{ first_marker.address }} ({{ first_marker.lat }}, {{ first_marker.lng
+                    }})
+                </small>
+                <a id="openInMapsLink"
+                   href="https://www.google.com/maps/search/?api=1&query={{ first_marker.lat }},{{ first_marker.lng }}"
+                   target="_blank"
+                   rel="noopener"
+                   class="btn btn-sm btn-outline-primary">
+                    Открыть в Картах
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="{% if tour.map_markers %}col-lg-5{% else %}col-12{% endif %}">
+            <h2 class="h4 mb-3">Метки тура</h2>
+
+            <div class="list-group mb-4">
+                {% for m in tour.map_markers %}
+                <div class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                    <button type="button"
+                            class="btn btn-link text-start text-decoration-none text-dark p-0 flex-grow-1"
+                            onclick="selectMarker('{{ m.title | e }}', '{{ m.address | e }}', {{ m.lat }}, {{ m.lng }})">
+                        <div class="fw-bold">{{ m.title }}</div>
+                        <small class="text-muted">{{ m.address }} ({{ m.lat }}, {{ m.lng }})</small>
+                    </button>
+                    <div class="d-flex gap-2">
+                        <a href="https://www.google.com/maps/search/?api=1&query={{ m.lat }},{{ m.lng }}"
+                           target="_blank"
+                           rel="noopener"
+                           class="btn btn-sm btn-outline-primary">
+                            Карты
+                        </a>
+                        <form method="post"
+                              action="/tours/{{ tour.id }}/markers/{{ loop.index0 }}/delete"
+                              onsubmit="return confirm('Удалить эту метку?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+                        </form>
+                    </div>
+                </div>
+                {% else %}
+                <div class="list-group-item text-muted">Метки ещё не добавлены.</div>
+                {% endfor %}
+            </div>
+
+            <div class="card p-3">
+                <h3 class="h6 mb-3">Добавить новую метку</h3>
+                <form method="post" action="/tours/{{ tour.id }}/markers" class="row g-2">
+                    <div class="col-md-6">
+                        <input type="text" name="title" class="form-control" placeholder="Название точки" required>
+                    </div>
+                    <div class="col-md-6">
+                        <input type="text" name="address" class="form-control" placeholder="Адрес">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="number" step="any" name="lat" class="form-control" placeholder="Широта (lat)"
+                               required>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="number" step="any" name="lng" class="form-control" placeholder="Долгота (lng)"
+                               required>
+                    </div>
+                    <div class="col-md-6">
+                        <button type="submit" class="btn btn-primary w-100">Сохранить метку</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+{% if tour.map_markers %}
+<script>
+    function selectMarker(title, address, lat, lng) {
+        const frame = document.getElementById("gmapFrame");
+        const label = document.getElementById("activeMarkerLabel");
+        const link = document.getElementById("openInMapsLink");
+
+        if (!frame || !label || !link) return;
+        frame.src = `https://maps.google.com/maps?q=${lat},${lng}&z=15&output=embed`;
+        label.textContent = `${title} — ${address} (${lat}, ${lng})`;
+        link.href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    }
+</script>
+{% endif %}
+{% endblock %}

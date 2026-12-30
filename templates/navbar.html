@@ -1,0 +1,27 @@
+<nav class="navbar navbar-expand-lg navbar-light bg-light mb-4">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/">Кредитный рай</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                    <a class="nav-link" href="/">Все туры</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/?recommended=true#recommended">Рекомендованные туры</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="#create-tour">Добавить тур</a>
+                </li>
+            </ul>
+
+            <form class="d-flex" method="get" role="search" action="/">
+                <input name="q" value="{{ q or '' }}" class="form-control me-2" type="search"
+                       placeholder="Поиск тура...">
+                <button class="btn btn-outline-success" type="submit">Поиск</button>
+            </form>
+        </div>
+    </div>
+</nav>
