@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-3">
+
+    <!-- Рекомендованные туры -->
+    <section id="recommended" class="mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h4 m-0">Рекомендованные туры</h2>
+            {% if recommended_filter %}
+            <a href="/" class="btn btn-sm btn-outline-secondary">Показать все</a>
+            {% endif %}
+        </div>
+
+        {% if recommended_tours %}
+        <div class="row row-cols-1 row-cols-md-3 g-4">
+            {% for tour in recommended_tours %}
+            <div class="col">
+                <div class="card h-100 border-primary">
+                    <img src="{{ tour.hotel_view }}"
+                         onerror="this.onerror=null;this.src='https://placehold.co/600x400?text=No+Photo';"
+                         class="card-img-top"
+                         style="height: 200px; object-fit: cover;"
+                         alt="{{ tour.tour_name }}">
+                    <div class="card-body d-flex flex-column">
+                        <span class="badge bg-primary align-self-start mb-2">Рекомендуем</span>
+                        <h5 class="card-title">{{ tour.tour_name }}</h5>
+                        <h6 class="text-success fw-bold">{{ tour.price }} ₴</h6>
+                        <p class="card-text text-muted">{{ tour.tour_description | truncate(90, True, '...') }}</p>
+                        <div class="mt-auto">
+                            <a href="/tours/{{ tour.id }}" class="btn btn-primary w-100">Подробнее и карта</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="alert alert-light border">Пока нет рекомендованных туров. Отметьте галочку при создании тура.</div>
+        {% endif %}
+    </section>
+
+    <!-- Каталог / результаты поиска -->
+    <section class="mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h4 m-0">
+                {% if q %}Результаты поиска: "{{ q }}"{% elif recommended_filter %}Отфильтрованные туры{% else %}Все
+                туры{% endif %}
+            </h2>
+            <small class="text-muted">Всего: {{ total_tours }} · Стр. {{ page }} из {{ total_pages }}</small>
+        </div>
+
+        {% if tours %}
+        <div class="row row-cols-1 row-cols-md-3 row-cols-lg-5 g-3">
+            {% for tour in tours %}
+            <div class="col">
+                <div class="card h-100">
+                    <img src="{{ tour.hotel_view }}"
+                         onerror="this.onerror=null;this.src='https://placehold.co/600x400?text=No+Photo';"
+                         class="card-img-top"
+                         style="height: 160px; object-fit: cover;"
+                         alt="{{ tour.tour_name }}">
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title fs-6">{{ tour.tour_name }}</h5>
+                        <h6 class="text-success fw-bold">{{ tour.price }} ₴</h6>
+                        <p class="card-text small">{{ tour.tour_description | truncate(65, True, '...') }}</p>
+                        <small class="text-muted mb-2">Меток на карте: {{ tour.map_markers | length }}</small>
+                        <div class="mt-auto">
+                            <a href="/tours/{{ tour.id }}" class="btn btn-sm btn-outline-primary w-100">Открыть</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if total_pages > 1 %}
+        <nav aria-label="Навигация по страницам туров" class="mt-4">
+            <ul class="pagination justify-content-center">
+                <li class="page-item {% if not has_prev %}disabled{% endif %}">
+                    <a class="page-link"
+                       href="/?page={{ page - 1 }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if recommended_filter %}&recommended=true{% endif %}">
+                        Назад
+                    </a>
+                </li>
+
+                {% for p in range(1, total_pages + 1) %}
+                <li class="page-item {% if p == page %}active{% endif %}">
+                    <a class="page-link"
+                       href="/?page={{ p }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if recommended_filter %}&recommended=true{% endif %}">
+                        {{ p }}
+                    </a>
+                </li>
+                {% endfor %}
+
+                <li class="page-item {% if not has_next %}disabled{% endif %}">
+                    <a class="page-link"
+                       href="/?page={{ page + 1 }}{% if q %}&q={{ q | urlencode }}{% endif %}{% if recommended_filter %}&recommended=true{% endif %}">
+                        Вперёд
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+        {% else %}
+        <div class="alert alert-secondary">Туры не найдены.</div>
+        {% endif %}
+    </section>
+
+    <!-- Создание нового тура с первой меткой -->
+    <section id="create-tour" class="card p-4">
+        <h2 class="h5 mb-3">Добавить новый тур</h2>
+        <form method="post" action="/tours/create" class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Название тура</label>
+                <input type="text" name="tour_name" class="form-control" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Цена (₴)</label>
+                <input type="number" step="0.01" min="1" name="price" class="form-control" required>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="is_recommended" value="true" id="recCheck">
+                    <label class="form-check-label" for="recCheck">Рекомендованный</label>
+                </div>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Ссылка на фото (hotel_view)</label>
+                <input type="url" name="hotel_view" class="form-control" placeholder="https://..." required>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Описание</label>
+                <textarea name="tour_description" rows="3" class="form-control" required></textarea>
+            </div>
+
+            <div class="col-12">
+                <hr>
+                <h3 class="h6">Первая метка Google Maps (опционально)</h3></div>
+            <div class="col-md-4">
+                <input type="text" name="marker_title" class="form-control"
+                       placeholder="Название точки (например, Савицкий парк)">
+            </div>
+            <div class="col-md-4">
+                <input type="text" name="marker_address" class="form-control" placeholder="Адрес">
+            </div>
+            <div class="col-md-2">
+                <input type="number" step="any" name="marker_lat" class="form-control" placeholder="Lat (46.4805)">
+            </div>
+            <div class="col-md-2">
+                <input type="number" step="any" name="marker_lng" class="form-control" placeholder="Lng (30.7082)">
+            </div>
+
+            <div class="col-12">
+                <button type="submit" class="btn btn-success">Создать тур</button>
+            </div>
+        </form>
+    </section>
+
+</div>
+{% endblock %}
